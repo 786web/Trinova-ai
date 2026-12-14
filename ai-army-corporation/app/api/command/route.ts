@@ -7,7 +7,7 @@ function readKeys(prefix: "GROQ" | "GEMINI"): string[] {
   const plural = process.env[`${prefix}_API_KEYS`] ?? "";
   const numbered = [1, 2, 3, 4].map((n) => process.env[`${prefix}_API_KEY_${n}`] ?? "");
   const legacy = process.env[`${prefix}_API_KEY`] ?? "";
-  return [...new Set([...plural.split(/[\\n,;]+/), ...numbered, legacy].map((key) => key.trim()).filter(Boolean))];
+  return Array.from(new Set([...plural.split(/[\\n,;]+/), ...numbered, legacy].map((key) => key.trim()).filter(Boolean)));
 }
 
 function providers(): Provider[] {
