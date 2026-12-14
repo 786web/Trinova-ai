@@ -3,11 +3,24 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 type Provider = { name: string; endpoint: string; key: string; model: string; format: "openai" | "gemini" };
 
+function readKeys(prefix: "GROQ" | "GEMINI"): string[] {
+  const plural = process.env[`${prefix}_API_KEYS`] ?? "";
+  const numbered = [1, 2, 3, 4].map((n) => process.env[`${prefix}_API_KEY_${n}`] ?? "");
+  const legacy = process.env[`${prefix}_API_KEY`] ?? "";
+  return [...new Set([...plural.split(/[\\n,;]+/), ...numbered, legacy].map((key) => key.trim()).filter(Boolean))];
+}
+
 function providers(): Provider[] {
   const list: Provider[] = [];
-  if (process.env.GROQ_API_KEY && process.env.GROQ_FREE_MODEL) list.push({ name: "Groq", endpoint: "https://api.groq.com/openai/v1/chat/completions", key: process.env.GROQ_API_KEY, model: process.env.GROQ_FREE_MODEL, format: "openai" });
+  const groqModel = process.env.GROQ_FREE_MODEL;
+  if (groqModel) for (const [index, key] of readKeys("GROQ").entries()) {
+    list.push({ name: `Groq key ${index + 1}`, endpoint: "https://api.groq.com/openai/v1/chat/completions", key, model: groqModel, format: "openai" });
+  }
   if (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_FREE_MODEL?.endsWith(":free")) list.push({ name: "OpenRouter", endpoint: "https://openrouter.ai/api/v1/chat/completions", key: process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_FREE_MODEL, format: "openai" });
-  if (process.env.GEMINI_API_KEY && process.env.GEMINI_FREE_MODEL) list.push({ name: "Gemini", endpoint: `https://generativelanguage.googleapis.com/v1beta/models/${process.env.GEMINI_FREE_MODEL}:generateContent`, key: process.env.GEMINI_API_KEY, model: process.env.GEMINI_FREE_MODEL, format: "gemini" });
+  const geminiModel = process.env.GEMINI_FREE_MODEL;
+  if (geminiModel) for (const [index, key] of readKeys("GEMINI").entries()) {
+    list.push({ name: `Gemini key ${index + 1}`, endpoint: `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`, key, model: geminiModel, format: "gemini" });
+  }
   return list;
 }
 
@@ -16,7 +29,7 @@ async function callProvider(p: Provider, prompt: string) {
   const response = p.format === "gemini"
     ? await fetch(`${p.endpoint}?key=${encodeURIComponent(p.key)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: prompt }] }] }), signal: AbortSignal.timeout(25000) })
     : await fetch(p.endpoint, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` }, body: JSON.stringify({ model: p.model, messages: [{ role: "system", content: system }, { role: "user", content: prompt }], temperature: 0.25 }), signal: AbortSignal.timeout(25000) });
-  if (!response.ok) throw new Error(`${p.name} returned HTTP ${response.status}`);
+  if (!response.ok) { const error = new Error(`${p.name} returned HTTP ${response.status}`) as Error & { status?: number }; error.status = response.status; throw error; }
   const data = await response.json();
   const answer = p.format === "gemini" ? data.candidates?.[0]?.content?.parts?.map((x: { text?: string }) => x.text ?? "").join("\n") : data.choices?.[0]?.message?.content;
   if (!answer) throw new Error(`${p.name} returned an empty response`);
@@ -64,6 +77,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ taskId, answer, provider: provider.name, model: provider.model, status: "review", mode: "free-provider-pool" });
     } catch (error) {
       failures.push(`${provider.name}: ${error instanceof Error ? error.message : "request failed"}`);
+      // Do not rotate keys to evade provider rate limits. Keep the task queued on HTTP 429.
+      if (typeof error === "object" && error !== null && "status" in error && (error as { status?: number }).status === 429) break;
     }
   }
   return NextResponse.json({ taskId, status: "queued", error: "Task saved. All configured free providers are unavailable right now; retry later. No paid fallback was attempted.", details: failures }, { status: 202 });
