@@ -58,7 +58,7 @@ export default function Home() {
       const response = await fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ prompt }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "MAXIMUS could not process this request.");
-      setAiAnswer(data.answer); setNotice("MAXIMUS responded using " + data.provider + " (" + data.model + ").");
+      if (data.answer) { setAiAnswer(data.answer); setNotice("MAXIMUS responded using " + data.provider + " (" + data.model + ")."); } else { setNotice(data.error || "Command saved to queue."); }
     } catch (error) { setNotice(error instanceof Error ? error.message : "Command failed."); }
     finally { setWorking(false); setCommand(""); }
   }
