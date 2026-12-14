@@ -1,7 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import {
-  Activity, ArrowUpRight, Bot, Boxes, BriefcaseBusiness, CheckCircle2, ChevronDown,
+  Activity, ArrowUpRight, Bot, Boxes, BriefcaseBusiness, CheckCircle2, ChevronDown, Loader2,
   CircleHelp, Command, Cpu, Database, Github, Globe2, LayoutDashboard, LockKeyhole,
   Menu, MessageSquareText, Play, Plus, Search, Settings2, ShieldCheck, Sparkles,
   TerminalSquare, Users, Workflow, X, Zap
@@ -43,12 +44,23 @@ export default function Home() {
   const [taskTitle, setTaskTitle] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
   const [notice, setNotice] = useState("");
+  const [aiAnswer, setAiAnswer] = useState("");
+  const [working, setWorking] = useState(false);
   const totalEmployees = useMemo(() => departments.reduce((n, d) => n + d.count, 0), []);
-  function submitCommand() {
-    if (!command.trim()) return;
-    setTasks(current => [{ id: Date.now(), title: command.trim(), dept: "CEO Command", status: "Queued — AI provider required", priority: "Normal" }, ...current]);
-    setNotice("Command saved to the task queue. Connect an AI provider to enable autonomous execution.");
-    setCommand("");
+  async function submitCommand() {
+    if (!command.trim() || working) return;
+    const prompt = command.trim();
+    setTasks(current => [{ id: Date.now(), title: prompt, dept: "CEO Command", status: "Submitted", priority: "Normal" }, ...current]);
+    setWorking(true); setAiAnswer(""); setNotice("");
+    try {
+      const token = localStorage.getItem("ai_army_access_token");
+      if (!token) { setNotice("Please sign in first to use MAXIMUS."); return; }
+      const response = await fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ prompt }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "MAXIMUS could not process this request.");
+      setAiAnswer(data.answer); setNotice("MAXIMUS responded using " + data.provider + " (" + data.model + ").");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Command failed."); }
+    finally { setWorking(false); setCommand(""); }
   }
   function addTask() {
     if (!taskTitle.trim()) return;
@@ -72,7 +84,7 @@ export default function Home() {
       <section className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 flex h-[78px] items-center justify-between border-b border-line bg-[#080B12]/90 px-4 backdrop-blur-xl md:px-8">
           <div className="flex items-center gap-3"><button onClick={() => setMobileNav(true)} className="text-slate-300 lg:hidden"><Menu/></button><div><div className="text-xs text-slate-500">Workspace / <span className="text-slate-300">{active}</span></div><div className="mt-1 text-sm font-bold tracking-wide">{active === "Overview" ? "Command Center" : active}</div></div></div>
-          <div className="flex items-center gap-2"><div className="hidden items-center gap-2 rounded-full border border-line px-3 py-1.5 text-[10px] text-slate-400 sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-amber-400"/><span>SETUP MODE</span></div><button className="rounded-lg border border-line p-2 text-slate-400"><Search size={16}/></button><div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-amber-200 to-amber-600 text-xs font-black text-black">A</div></div>
+          <div className="flex items-center gap-2"><Link href="/login" className="rounded-lg border border-line px-3 py-2 text-[10px] text-slate-300 hover:border-amber-300/40">Sign in</Link><div className="hidden items-center gap-2 rounded-full border border-line px-3 py-1.5 text-[10px] text-slate-400 sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-amber-400"/><span>SETUP MODE</span></div><button className="rounded-lg border border-line p-2 text-slate-400"><Search size={16}/></button><div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-amber-200 to-amber-600 text-xs font-black text-black">A</div></div>
         </header>
         <div className="mx-auto max-w-[1500px] space-y-6 p-4 md:p-8">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end"><div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold tracking-[.2em] text-amber-300"><span className="h-px w-6 bg-amber-300"/> AI OPERATIONS PLATFORM</div><h1 className="text-2xl font-bold tracking-tight md:text-3xl">Good to see you, <span className="text-amber-200">Commander.</span></h1><p className="mt-2 max-w-2xl text-xs leading-6 text-slate-400">Your central command for coordinating AI teams, engineering workflows and digital operations.</p></div><button onClick={() => setShowTask(true)} className="flex items-center justify-center gap-2 rounded-lg bg-amber-300 px-4 py-2.5 text-xs font-bold text-[#111] transition hover:bg-amber-200"><Plus size={15}/> Create task</button></div>
@@ -87,7 +99,7 @@ export default function Home() {
           <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
             <div className="panel overflow-hidden rounded-2xl">
               <div className="border-b border-line p-5"><div className="flex items-center gap-2 text-sm font-semibold"><div className="rounded-lg bg-amber-300/10 p-2 text-amber-200"><Command size={16}/></div> MAXIMUS <span className="text-slate-500">/ CEO COMMAND</span><span className="ml-auto rounded-full border border-amber-300/20 px-2 py-1 text-[9px] text-amber-200">AI CONNECTION PENDING</span></div><p className="mt-3 text-xs leading-5 text-slate-400">Give MAXIMUS an instruction. It will be stored as a task until an AI provider is securely connected.</p></div>
-              <div className="p-5"><textarea value={command} onChange={e=>setCommand(e.target.value)} placeholder="Example: Plan and build a premium ecommerce website..." className="min-h-[112px] w-full resize-y rounded-xl border border-line bg-[#090E16] p-4 text-sm outline-none placeholder:text-slate-600 focus:border-amber-300/50"/><div className="mt-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><span className="text-[10px] text-slate-600">Commands are queued locally in this setup build.</span><button onClick={submitCommand} className="flex items-center justify-center gap-2 rounded-lg bg-amber-300 px-4 py-2.5 text-xs font-bold text-black hover:bg-amber-200"><Play size={14}/> Submit command</button></div></div>
+              <div className="p-5"><textarea value={command} onChange={e=>setCommand(e.target.value)} placeholder="Example: Plan and build a premium ecommerce website..." className="min-h-[112px] w-full resize-y rounded-xl border border-line bg-[#090E16] p-4 text-sm outline-none placeholder:text-slate-600 focus:border-amber-300/50"/><div className="mt-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><span className="text-[10px] text-slate-600">MAXIMUS routes commands through your authenticated server-side free-provider pool.</span><button onClick={submitCommand} className="flex items-center justify-center gap-2 rounded-lg bg-amber-300 px-4 py-2.5 text-xs font-bold text-black hover:bg-amber-200">{working ? <Loader2 size={14} className="animate-spin"/> : <Play size={14}/>} {working ? "MAXIMUS is working..." : "Submit command"}</button></div>{aiAnswer && <div className="mt-5 rounded-xl border border-emerald-300/20 bg-emerald-300/[.04] p-4"><div className="mb-2 text-[10px] font-bold tracking-wider text-emerald-200">MAXIMUS RESPONSE</div><div className="whitespace-pre-wrap text-xs leading-6 text-slate-200">{aiAnswer}</div></div>}</div>
             </div>
             <div className="panel rounded-2xl p-5"><div className="flex items-center gap-2 text-sm font-semibold"><Activity size={16} className="text-amber-200"/> System readiness</div><div className="mt-5 space-y-4">{[{name:"Dashboard interface",status:"Ready",ok:true},{name:"Employee directory",status:"Profile setup",ok:true},{name:"GitHub integration",status:"Authorization needed",ok:false},{name:"AI provider gateway",status:"API keys pending",ok:false},{name:"Supabase backend",status:"Connection pending",ok:false},{name:"Vercel deployment",status:"Project setup needed",ok:false}].map(x=><div key={x.name} className="flex items-center justify-between gap-2"><span className="text-xs text-slate-300">{x.name}</span><span className={`flex items-center gap-1.5 text-[10px] ${x.ok?"text-emerald-300":"text-amber-200"}`}><span className={`h-1.5 w-1.5 rounded-full ${x.ok?"bg-emerald-300":"bg-amber-300"}`}/>{x.status}</span></div>)}</div><div className="mt-5 rounded-lg border border-amber-300/15 bg-amber-300/[.05] p-3 text-[10px] leading-5 text-slate-400"><LockKeyhole size={13} className="mr-1 inline text-amber-200"/> Credentials are not requested or stored in this frontend. Secure server-side setup will be added with backend integration.</div></div>
           </div>
