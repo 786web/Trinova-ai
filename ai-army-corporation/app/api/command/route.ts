@@ -13,14 +13,10 @@ function readKeys(prefix: "GROQ" | "GEMINI"): string[] {
 function providers(): Provider[] {
   const list: Provider[] = [];
   const groqModel = process.env.GROQ_FREE_MODEL;
-  if (groqModel) for (const [index, key] of readKeys("GROQ").entries()) {
-    list.push({ name: `Groq key ${index + 1}`, endpoint: "https://api.groq.com/openai/v1/chat/completions", key, model: groqModel, format: "openai" });
-  }
+  if (groqModel) { const keys = readKeys("GROQ"); for (let index = 0; index < keys.length; index++) { const key = keys[index]; list.push({ name: `Groq key ${index + 1}`, endpoint: "https://api.groq.com/openai/v1/chat/completions", key, model: groqModel, format: "openai" }); } }
   if (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_FREE_MODEL?.endsWith(":free")) list.push({ name: "OpenRouter", endpoint: "https://openrouter.ai/api/v1/chat/completions", key: process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_FREE_MODEL, format: "openai" });
   const geminiModel = process.env.GEMINI_FREE_MODEL;
-  if (geminiModel) for (const [index, key] of readKeys("GEMINI").entries()) {
-    list.push({ name: `Gemini key ${index + 1}`, endpoint: `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`, key, model: geminiModel, format: "gemini" });
-  }
+  if (geminiModel) { const keys = readKeys("GEMINI"); for (let index = 0; index < keys.length; index++) { const key = keys[index]; list.push({ name: `Gemini key ${index + 1}`, endpoint: `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`, key, model: geminiModel, format: "gemini" }); } }
   return list;
 }
 
