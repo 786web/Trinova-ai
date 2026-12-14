@@ -17,3 +17,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 button.group > div:first-child { border-radius: 999px !important; position: relative; overflow: hidden; box-shadow: inset 0 2px 10px rgba(255,255,255,.22), inset 0 -10px 22px rgba(0,0,0,.28), 0 0 18px rgba(0,151,255,.20); border: 1px solid rgba(85,196,255,.3); }
 button.group:hover > div:first-child { transform: translateY(-2px) scale(1.035); transition: transform .25s ease; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* Screenshot-inspired blue neon command centre */
+.panel{border-color:rgba(36,153,255,.24)!important;background:linear-gradient(145deg,rgba(8,25,48,.96),rgba(5,12,25,.98))!important;box-shadow:inset 0 1px 0 rgba(100,190,255,.08),0 0 22px rgba(0,95,220,.08)}
+.border-line{border-color:rgba(36,153,255,.22)!important}
+.text-amber-300,.text-amber-200{color:#60cfff!important}
+.bg-amber-300{background-color:#0878ed!important}
+.bg-amber-300\/10{background-color:rgba(0,130,255,.14)!important}
+.border-amber-300\/20,.border-amber-400\/20{border-color:rgba(0,174,255,.32)!important}
+.shadow-glow{box-shadow:0 0 24px rgba(0,140,255,.4)!important}
+.hero-command{background:linear-gradient(120deg,#06162d,#071b35 48%,#061226)!important}
+.hero-command h2{text-shadow:0 0 22px rgba(0,155,255,.55)}
